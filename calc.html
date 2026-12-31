@@ -1,0 +1,82 @@
+<!doctype html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<style>
+html,body{margin:0;height:100%;background:#111827;color:#fff;font-family:sans-serif}
+#app{display:flex;flex-direction:column;height:100vh}
+nav{display:flex}nav button{flex:1;padding:12px 2px;font-size:14px}
+section{display:none;flex:1;min-height:0;flex-direction:column;padding:6px;overflow:auto}section.on{display:flex}
+#screen{flex:2;min-height:90px;display:flex;flex-direction:column;justify-content:flex-end;text-align:right;padding:8px;word-break:break-all}
+#expr{font-size:28px}#res{font-size:44px;color:#34d399}
+.g{display:grid;gap:5px;grid-auto-rows:1fr}#sci{grid-template-columns:repeat(5,1fr);flex:3}#pad{grid-template-columns:repeat(4,1fr);flex:5;margin-top:5px}
+button{border:0;border-radius:12px;background:#374151;color:#fff;font-size:20px}
+nav button{border-radius:0;background:#1f2937}nav button.on{background:#f59e0b}
+.o{background:#f59e0b}.e{background:#10b981}.c{background:#ef4444}
+input,select{font-size:20px;padding:12px;margin:6px 0;border-radius:8px;border:0}
+#hist div{padding:12px;border-bottom:1px solid #374151;text-align:right;font-size:20px}
+</style></head><body><div id="app">
+<nav><button class="on" data-t="calc">ক্যালকুলেটর</button><button data-t="history">ইতিহাস</button><button data-t="conv">কনভার্টার</button></nav>
+<section id="calc" class="on"><div id="screen"><div id="expr"></div><div id="res">0</div></div><div class="g" id="sci"></div><div class="g" id="pad"></div></section>
+<section id="history"><button class="c" id="wipe" style="padding:12px">ইতিহাস মুছুন</button><div id="hist"></div></section>
+<section id="conv"><select id="kind"></select><input id="val" type="number" inputmode="decimal" value="1"><select id="from"></select><select id="to"></select><div id="out" style="font-size:32px;padding:12px"></div></section>
+</div><script>
+var $=function(i){return document.getElementById(i)};
+function load(k,d){try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}}
+function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+var expr="",memory=load("mem",0),hist=load("hist",[]),deg=true,done=false;
+function fact(n){if(n<0||n%1||n>170)return NaN;var r=1;while(n>1)r*=n--;return r}
+function evaluate(s){
+  var i=0;
+  function eat(t){if(s.startsWith(t,i)){i+=t.length;return true}return false}
+  function sum(){var v=term();for(;;){if(eat("+"))v+=term();else if(eat("-"))v-=term();else return v}}
+  function term(){var v=unary();for(;;){if(eat("×"))v*=unary();else if(eat("÷"))v/=unary();else if(i<s.length&&/[(πe√sctl]/.test(s[i]))v*=unary();else return v}}
+  function unary(){if(eat("-"))return -unary();var v=post();return eat("^")?Math.pow(v,unary()):v}
+  function post(){var v=atom();for(;;){if(eat("!"))v=fact(v);else if(eat("%"))v/=100;else if(eat("²"))v*=v;else return v}}
+  function atom(){
+    var fns={sin:Math.sin,cos:Math.cos,tan:Math.tan,log:Math.log10,ln:Math.log,"√":Math.sqrt};
+    for(var f in fns)if(eat(f)){var a=atom();if(deg&&/sin|cos|tan/.test(f))a=a*Math.PI/180;return fns[f](a)}
+    if(eat("(")){var v=sum();eat(")");return v}
+    if(eat("π"))return Math.PI;
+    if(eat("e"))return Math.E;
+    var m=/^(\d+\.?\d*|\.\d+)/.exec(s.slice(i));if(!m)return NaN;i+=m[0].length;return +m[0]
+  }
+  var v=sum();return i===s.length&&isFinite(v)?+v.toPrecision(12):NaN
+}
+function plain(n){var s=String(n);return /e/.test(s)?n.toFixed(12).replace(/\.?0+$/,""):s}
+function show(){$("expr").textContent=expr;var v=evaluate(expr);$("res").textContent=expr?(isNaN(v)?"":plain(v)):"0"}
+function press(k){
+  var v=evaluate(expr);
+  if(k==="C")expr="";
+  else if(k==="⌫")expr=expr.replace(/(sin|cos|tan|log|ln)\($|.$/,"");
+  else if(k==="="){if(!expr)return;if(isNaN(v)){$("res").textContent="ভুল হিসাব";return}
+    hist.unshift([expr,plain(v)]);hist=hist.slice(0,100);save("hist",hist);expr=plain(v);done=true;list();show();return}
+  else if(k==="MC"){memory=0;save("mem",0)}
+  else if(k==="M+"||k==="M-"){if(!isNaN(v)){memory+=k==="M+"?v:-v;save("mem",memory)}}
+  else if(k==="MR")expr+=memory<0?"("+plain(memory)+")":plain(memory);
+  else if(k==="DEG"||k==="RAD"){deg=!deg;$("mode").textContent=deg?"DEG":"RAD"}
+  else{if(done&&/^[\d.πe(]|^(sin|cos|tan|log|ln|√)/.test(k))expr="";
+    expr+=/^(sin|cos|tan|log|ln|√)$/.test(k)?k+"(":k}
+  done=false;show()
+}
+function keys(id,list){list.split(" ").forEach(function(k){var b=document.createElement("button");b.textContent=k;
+  if(k==="DEG")b.id="mode";
+  b.className=k==="="?"e":/^(C|⌫)$/.test(k)?"c":/^[÷×+-]$/.test(k)?"o":"";
+  b.onclick=function(){press(b.textContent)};$(id).appendChild(b)})}
+keys("sci","MC MR M+ M- DEG sin cos tan log ln √ ² ^ ! % ( ) π e");
+var fill=document.createElement("span");$("sci").appendChild(fill);
+keys("pad","C ⌫ ÷ × 7 8 9 - 4 5 6 + 1 2 3 = 0 00 .");
+function list(){$("hist").innerHTML="";hist.forEach(function(h){var d=document.createElement("div");d.textContent=h[0]+" = "+h[1];
+  d.onclick=function(){expr=h[1];done=true;tab("calc");show()};$("hist").appendChild(d)})}
+$("wipe").onclick=function(){hist=[];save("hist",hist);list()};
+function tab(t){document.querySelectorAll("section").forEach(function(s){s.classList.toggle("on",s.id===t)});
+  document.querySelectorAll("nav button").forEach(function(b){b.classList.toggle("on",b.dataset.t===t)})}
+document.querySelectorAll("nav button").forEach(function(b){b.onclick=function(){tab(b.dataset.t)}});
+var units={"দৈর্ঘ্য":{m:1,km:1000,cm:.01,inch:.0254,ft:.3048,mile:1609.344},"ওজন":{kg:1,g:.001,lb:.45359237,"মণ":37.3242},"তাপমাত্রা":{"°C":0,"°F":0,K:0}};
+function options(el,a){el.innerHTML="";a.forEach(function(x){el.add(new Option(x))})}
+function convert(){var k=$("kind").value,v=parseFloat($("val").value),a=$("from").value,b=$("to").value,r;
+  if(k==="তাপমাত্রা"){var c=a==="°F"?(v-32)*5/9:a==="K"?v-273.15:v;r=b==="°F"?c*9/5+32:b==="K"?c+273.15:c}
+  else r=v*units[k][a]/units[k][b];
+  $("out").textContent=isNaN(r)?"":+r.toPrecision(10)+" "+b}
+function kind(){var a=Object.keys(units[$("kind").value]);options($("from"),a);options($("to"),a);$("to").selectedIndex=1;convert()}
+options($("kind"),Object.keys(units));$("kind").onchange=kind;["val","from","to"].forEach(function(i){$(i).oninput=convert});
+kind();list();show();
+</script></body></html>

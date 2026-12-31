@@ -1,0 +1,5 @@
+london_bus.glb: "London Bus 3D" (c) 2026 Vasyl Pavlyuchok
+https://github.com/vasyl-pavlyuchok/london-bus-3d
+License: Creative Commons Attribution 4.0, https://creativecommons.org/licenses/by/4.0/
+Changes: scaled, rotated and recoloured inside the game.
+GLTFLoader.js: from three.js (MIT License).
